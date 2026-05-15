@@ -1,0 +1,25 @@
+import dotenv from "dotenv";
+dotenv.config();
+
+import { app } from "./src/app.js";
+import { connectDB } from "./src/config/db.js";
+import { startWorker } from "./src/jobs/worker.js";
+import { startCronJob } from "./src/jobs/cron.js";
+
+const startServer = async () => {
+  try {
+    await connectDB();
+    startWorker();
+    startCronJob();
+
+    app.listen(3000, () => {
+      console.log(`Server running on port 3000\nlink: http://localhost:3000`);
+    });
+
+  } catch (error) {
+    console.error("Application Failed to Start!! ", error);
+    process.exit(1);
+  }
+};
+
+startServer();
