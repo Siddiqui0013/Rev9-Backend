@@ -5,45 +5,35 @@ import { User } from '../models/User.js';
 
 const router = express.Router();
 
-// =======================
-// AGENT SIGNUP
-// =======================
 router.post('/signup', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, role } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Email and password are required' });
     }
 
-    // Check if user already exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       return res.status(400).json({ success: false, message: 'Email is already registered' });
     }
-
-    // Hash the password securely
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Create the new user. We force the role to 'agent' per requirements.
     const newUser = new User({
       email,
       password: hashedPassword,
-      role: 'agent'
+      role: role || 'agent'
     });
 
     await newUser.save();
 
-    res.status(201).json({ success: true, message: 'Agent registered successfully. You can now login.' });
+    res.status(201).json({ success: true, message: 'signup successful.' });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Server error during signup', error: error.message });
+    res.status(500).json({ success: false, message: 'error during signup', error: error.message });
   }
 });
 
-// =======================
-// LOGIN (Agents & Admin)
-// =======================
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -52,28 +42,35 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Email and password are required' });
     }
 
-    // Verify user exists in the database
     const user = await User.findOne({ email });
     if (!user) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
-    // Check if the password is correct
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
-    // Generate JWT token
     const token = jwt.sign(
       { userId: user._id, email: user.email, role: user.role },
       process.env.JWT_SECRET || 'supersecretjwt',
-      { expiresIn: '1d' } // Token expires in 1 day
+      { expiresIn: '1d' } 
     );
 
     res.json({ success: true, token, email: user.email, role: user.role });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Server error during login', error: error.message });
+  }
+});
+import { authenticate, authorizeRole } from '../middleware/authMiddleware.js';
+
+router.get('/agents', authenticate, authorizeRole(['admin']), async (req, res) => {
+  try {
+    const agents = await User.find({ role: 'agent' }).select('-password');
+    res.json({ success: true, agents });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Error fetching agents', error: error.message });
   }
 });
 

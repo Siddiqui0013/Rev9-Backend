@@ -12,8 +12,9 @@ const startServer = async () => {
     startWorker();
     startCronJob();
 
-    app.listen(3000, () => {
-      console.log(`Server running on port 3000\nlink: http://localhost:3000`);
+    const PORT = process.env.PORT || 5000;
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}\nlink: http://localhost:${PORT}`);
     });
 
   } catch (error) {
